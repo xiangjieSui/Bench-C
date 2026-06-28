@@ -9,11 +9,11 @@
 [![Testbed](https://img.shields.io/badge/testbed-Bench--C-blueviolet.svg)](#2-bench-c)
 [![Paper](https://img.shields.io/badge/paper-arXiv%3A2511.19032-b31b1b.svg)](https://arxiv.org/abs/2511.19032)
 
-[Paper](https://arxiv.org/abs/2511.19032) |
-[Data](#data-download) |
-[Dataset Card](docs/bench_c_dataset_card.md) |
-[Model Diagnosis](#3-diagnose-models-with-bench-c) |
-[Analysis Views](#4-analysis-and-visualization)
+[📄 Paper](https://arxiv.org/abs/2511.19032) |
+[📦 Data](#data-download) |
+[🗂️ Dataset Card](docs/bench_c_dataset_card.md) |
+[🧪 Model Diagnosis](#3-diagnose-models-with-bench-c) |
+[📊 Analysis Views](#4-analysis-and-visualization)
 
 </div>
 
@@ -23,7 +23,9 @@ designed to diagnose how visual corruptions change a model's prediction
 structure, with emphasis on distribution-level diagnosis beyond leaderboard
 ranking.
 
-## Table of Contents
+<a id="table-of-contents"></a>
+
+## 📚 Table of Contents
 
 - [1. Overview](#1-overview)
 - [2. Bench-C](#2-bench-c)
@@ -32,18 +34,36 @@ ranking.
 - [Citation](#citation)
 - [License](#license)
 
-## 1. Overview
+<a id="1-overview"></a>
+
+## 🔎 1. Overview
 
 Bench-C provides a fixed multiple-choice testbed, corruption utilities, model
 evaluation interfaces, RAS-based diagnostic metrics, black-box distribution
 estimation, and analysis views for coarse-to-fine robustness diagnosis.
 
-| Component | What It Provides |
-|---|---|
-| Bench-C testbed | 849 selected MCQ samples with 19 corruptions and 5 severity levels. |
-| Evaluation interface | Open-source direct logits/likelihood scores and black-box sampling-based distributions. |
-| Core diagnostics | `dAcc`, `dS`, `dC`, and `RAS` for paired clean-corrupted analysis. |
-| Analysis views | Aggregate, state, trajectory, component, and severity-conditioned summaries. |
+<table>
+  <tr>
+    <th>Component</th>
+    <th>What It Provides</th>
+  </tr>
+  <tr>
+    <td>📦 <b>Bench-C testbed</b></td>
+    <td><sub>849 selected MCQ samples with 19 corruptions and 5 severity levels.</sub></td>
+  </tr>
+  <tr>
+    <td>🧪 <b>Evaluation interface</b></td>
+    <td><sub>Open-source direct logits/likelihood scores and black-box sampling-based distributions.</sub></td>
+  </tr>
+  <tr>
+    <td>📐 <b>Core diagnostics</b></td>
+    <td><sub><code>dAcc</code>, <code>dS</code>, <code>dC</code>, and <code>RAS</code> for paired clean-corrupted analysis.</sub></td>
+  </tr>
+  <tr>
+    <td>📊 <b>Analysis views</b></td>
+    <td><sub>Aggregate, state, trajectory, component, and severity-conditioned summaries.</sub></td>
+  </tr>
+</table>
 
 The workflow is:
 
@@ -64,9 +84,13 @@ Core diagnostic metrics:
 Top-1 consistency and confidence shift are available as auxiliary diagnostic
 signals.
 
-## 2. Bench-C
+<a id="2-bench-c"></a>
 
-### Testbed Composition
+## 📦 2. Bench-C
+
+<a id="testbed-composition"></a>
+
+### 🧩 Testbed Composition
 
 Bench-C contains **849** selected multiple-choice samples. The released TSV
 contains 129 fine-grained `category` values and 28 coarser `l2-category`
@@ -104,7 +128,9 @@ candidate pool counts and hatched bars show the selected Bench-C counts.
   <img src="docs/assets/readme/eccv_fig_b3_category_distribution_chart.png" width="960" alt="Category-wise sample distribution in Bench-C">
 </p>
 
-### Candidate Set Source
+<a id="candidate-set-source"></a>
+
+### 🗂️ Candidate Set Source
 
 Bench-C is selected from a released **4000-question candidate pool** stored at
 `data/candidate_sets/candidate_sets.tsv`. The public release separates the
@@ -116,7 +142,9 @@ candidate metadata, Gini-based corruption-responsiveness scores, semantic
 scores when available, and selector-model score columns such as `InternVL3`,
 `Moondream2`, and `ovis2_1B`.
 
-### Corruption Protocol
+<a id="corruption-protocol"></a>
+
+### 🌫️ Corruption Protocol
 
 The official protocol uses **19** single-corruption types and **5** severity
 levels:
@@ -131,7 +159,9 @@ zoom_blur
 Severity levels are `1` to `5`. Clean inputs are treated as severity `0` during
 model evaluation and metric computation.
 
-### Data Download
+<a id="data-download"></a>
+
+### ⬇️ Data Download
 
 | Resource | Link |
 |---|---|
@@ -159,7 +189,9 @@ Corrupted images are not distributed as a separate payload because of their
 size. Generate them locally with the fixed corruption protocol in
 [Analysis and Visualization](#4-analysis-and-visualization).
 
-### Reproduce Bench-C Construction
+<a id="reproduce-bench-c-construction"></a>
+
+### 🛠️ Reproduce Bench-C Construction
 
 Bench-C selection is based on corruption-induced prediction inconsistency over
 candidate samples. The public reconstruction path has three steps.
@@ -258,14 +290,18 @@ python -m src.reproduce_bench_c_construction \
 
 The expected report status is `matched_official_split`.
 
-## 3. Diagnose Models With Bench-C
+<a id="3-diagnose-models-with-bench-c"></a>
+
+## 🧪 3. Diagnose Models With Bench-C
 
 `src.evaluate` collects model answers and option distributions. Open-source
 models should use direct option logits or likelihood scores whenever available.
 Closed-source or black-box APIs can use repeated sampling to estimate the
 answer distribution.
 
-### Environment
+<a id="environment"></a>
+
+### ⚙️ Environment
 
 ```bash
 conda env create -f environment.yml
@@ -278,7 +314,9 @@ Install optional model backends as needed:
 pip install vllm
 ```
 
-### Open-Source Models: Direct Logits
+<a id="open-source-models-direct-logits"></a>
+
+### 🔓 Open-Source Models: Direct Logits
 
 For HuggingFace-compatible open-source VLMs:
 
@@ -299,7 +337,9 @@ scores and applies softmax over the valid options. Sampling is used only when
 direct option scores are unavailable. The output records
 `distribution_source=logits` or `distribution_source=sampling`.
 
-### Local vLLM Server
+<a id="local-vllm-server"></a>
+
+### 🚀 Local vLLM Server
 
 Start a local OpenAI-compatible vLLM server:
 
@@ -321,7 +361,9 @@ python -m src.evaluate \
   --save_csv
 ```
 
-### Closed-Source Models: Sampling-Based Estimation
+<a id="closed-source-models-sampling-based-estimation"></a>
+
+### 🔁 Closed-Source Models: Sampling-Based Estimation
 
 For APIs that do not expose option logits, use repeated stochastic decoding to
 estimate option distributions. `src.prepare_blackbox_pilot` is optional: it
@@ -407,7 +449,9 @@ Closed-source VLM evaluation:
 
 `# of Samples` follows `# of MCQs × # of corruption types × # of severity levels`.
 
-### Evaluation Output Format
+<a id="evaluation-output-format"></a>
+
+### 🧾 Evaluation Output Format
 
 `src.evaluate` writes a `.json` result file and, with `--save_csv`, a
 per-sample CSV.
@@ -439,7 +483,9 @@ Per-sample fields include:
 }
 ```
 
-### RAS and Core Metrics
+<a id="ras-and-core-metrics"></a>
+
+### 📐 RAS and Core Metrics
 
 RAS is an interpretable paired diagnostic summary. It compares clean and
 corrupted option distributions for the same sample and fixed valid option set.
@@ -460,12 +506,16 @@ metrics = compute_metrics(p_clean, p_corrupt, true_idx)
 print(metrics)
 ```
 
-## 4. Analysis and Visualization
+<a id="4-analysis-and-visualization"></a>
+
+## 📊 4. Analysis and Visualization
 
 This section starts from evaluation outputs and produces robustness tables and
 diagnostic views.
 
-### Generate Corrupted Inputs
+<a id="generate-corrupted-inputs"></a>
+
+### 🖼️ Generate Corrupted Inputs
 
 Corrupted images are not distributed as a separate payload because of their
 size. Generate them from the clean Bench-C images:
@@ -498,7 +548,9 @@ python -m src.prepare_corrupted_tsv \
   --report-json results/corrupted_tsv_report.json
 ```
 
-### Robustness Tables
+<a id="robustness-tables"></a>
+
+### 📋 Robustness Tables
 
 Convert evaluation outputs to the prediction CSV format expected by
 `src.summary`:
@@ -545,7 +597,9 @@ python -m src.statistical_significance \
   --output-dir results/statistical_significance
 ```
 
-### Diagnostic Views
+<a id="diagnostic-views"></a>
+
+### 🔬 Diagnostic Views
 
 `src.diagnostic_views` turns per-sample metric CSVs into grouped diagnostic
 views and optional PDF plots:
@@ -586,7 +640,9 @@ Example trajectory cases:
   <img src="docs/assets/readme/trajectory_cases_main.png" width="780" alt="Representative trajectory cases across corruption severity">
 </p>
 
-### Selection and Sensitivity Diagnostics
+<a id="selection-and-sensitivity-diagnostics"></a>
+
+### 🎚️ Selection and Sensitivity Diagnostics
 
 Use selector sensitivity analysis to inspect how stable the selected set is
 under alternative selector weights, seeds, or leave-one-model settings:
@@ -616,22 +672,10 @@ python -m src.task_family_diagnostics \
   --output-dir results/task_family_diagnostics
 ```
 
-### API Reference
 
-Key public modules:
+<a id="citation"></a>
 
-| Module | Purpose |
-|---|---|
-| `src.evaluate` | Model evaluation and option-distribution collection. |
-| `src.prepare_prediction_csv` | Convert evaluation outputs to prediction CSVs. |
-| `src.summary` | Compute per-sample and per-distortion robustness metrics. |
-| `src.metric_comparison` | Aggregate model-level comparison tables. |
-| `src.diagnostic_views` | Generate aggregate, state, trajectory, component, and severity views. |
-| `src.blackbox_sampling` | Summarize repeated-sampling distribution estimates. |
-| `src.corruption` | Generate corrupted images under the fixed protocol. |
-| `src.extract` | Extract selected Bench-C questions from the candidate set. |
-
-## Citation
+## 📌 Citation
 
 If you find Bench-C useful in your research, please cite:
 
@@ -644,6 +688,8 @@ If you find Bench-C useful in your research, please cite:
 }
 ```
 
-## License
+<a id="license"></a>
+
+## 📄 License
 
 MIT.
