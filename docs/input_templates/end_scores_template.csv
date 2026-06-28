@@ -1,0 +1,2 @@
+index,average_gini_score,sampled_val,category,l2-category,selector_model_a,selector_model_b
+5,0.82,0.45,chart,chart,0.80,0.84

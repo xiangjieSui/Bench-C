@@ -1,0 +1,30 @@
+name: bench-c
+channels:
+  - conda-forge
+  - pytorch
+dependencies:
+  - python=3.10
+  - numpy>=2.2,<2.3
+  - pandas>=2.3,<2.4
+  - scipy
+  - scikit-image
+  - scikit-learn
+  - pillow
+  - opencv
+  - matplotlib
+  - tqdm
+  - openpyxl
+  - pytest
+  - pytorch
+  - torchvision
+  - pip
+  - pip:
+      - openai
+      - anthropic
+      - transformers
+      - accelerate
+      - qwen-vl-utils
+      - sentence-transformers
+      - ftfy
+      - regex
+      - git+https://github.com/openai/CLIP.git

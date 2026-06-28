@@ -1,0 +1,2 @@
+distortion,severity,num_samples,accuracy_orig,accuracy_deg,dAccuracy,mean_RAS,mean_top1_consistency,mean_dConfidence,mean_dBrier,mean_dNLL,mean_JS,dECE,absolute_robustness,relative_robustness
+gaussian_blur,1,849,0.75,0.68,-0.07,-0.12,0.82,-0.03,0.02,0.15,0.08,0.04,0.68,0.91

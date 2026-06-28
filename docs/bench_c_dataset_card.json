@@ -1,0 +1,264 @@
+{
+  "name": "Bench-C",
+  "purpose": "Diagnostic testbed for VLM visual-corruption robustness under a fixed MCQ protocol.",
+  "candidate_tsv": "data/candidate_sets/candidate_sets.tsv",
+  "bench_tsv": "data/bench_c/bench_c.tsv",
+  "candidate_rows": 4000,
+  "bench_rows": 849,
+  "fields": [
+    "index",
+    "question",
+    "hint",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "answer",
+    "category",
+    "image",
+    "l2-category",
+    "image_path"
+  ],
+  "official_distortions": [
+    "brightness",
+    "contrast",
+    "saturate",
+    "defocus_blur",
+    "gaussian_blur",
+    "glass_blur",
+    "motion_blur",
+    "zoom_blur",
+    "elastic_transform",
+    "gaussian_noise",
+    "impulse_noise",
+    "shot_noise",
+    "speckle_noise",
+    "fog",
+    "frost",
+    "snow",
+    "spatter",
+    "jpeg_compression",
+    "pixelate"
+  ],
+  "num_official_distortions": 19,
+  "severity_levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "num_severity_levels": 5,
+  "category_top": [
+    {
+      "value": "biology & chemistry & physics",
+      "count": 42,
+      "ratio": 0.04946996466431095
+    },
+    {
+      "value": "rotation",
+      "count": 35,
+      "ratio": 0.04122497055359246
+    },
+    {
+      "value": "statistical reasoning",
+      "count": 32,
+      "ratio": 0.03769140164899882
+    },
+    {
+      "value": "counting_by_category",
+      "count": 22,
+      "ratio": 0.02591283863368669
+    },
+    {
+      "value": "geography & earth science & agriculture",
+      "count": 22,
+      "ratio": 0.02591283863368669
+    },
+    {
+      "value": "spatial_relationship",
+      "count": 21,
+      "ratio": 0.024734982332155476
+    },
+    {
+      "value": "structuralized_imagetext_understanding",
+      "count": 18,
+      "ratio": 0.02120141342756184
+    },
+    {
+      "value": "face_retrieval",
+      "count": 18,
+      "ratio": 0.02120141342756184
+    },
+    {
+      "value": "person_reid",
+      "count": 18,
+      "ratio": 0.02120141342756184
+    },
+    {
+      "value": "image2image_retrieval",
+      "count": 17,
+      "ratio": 0.020023557126030624
+    },
+    {
+      "value": "object_localization",
+      "count": 16,
+      "ratio": 0.01884570082449941
+    },
+    {
+      "value": "numeric commonsense and calculation",
+      "count": 16,
+      "ratio": 0.01884570082449941
+    },
+    {
+      "value": "nature_relation",
+      "count": 15,
+      "ratio": 0.0176678445229682
+    },
+    {
+      "value": "handwritten_retrieval",
+      "count": 15,
+      "ratio": 0.0176678445229682
+    },
+    {
+      "value": "geometry",
+      "count": 15,
+      "ratio": 0.0176678445229682
+    },
+    {
+      "value": "action_recognition",
+      "count": 14,
+      "ratio": 0.016489988221436984
+    },
+    {
+      "value": "google scholar page",
+      "count": 13,
+      "ratio": 0.015312131919905771
+    },
+    {
+      "value": "helmet_anomaly_detection",
+      "count": 13,
+      "ratio": 0.015312131919905771
+    },
+    {
+      "value": "physical_property_reasoning",
+      "count": 12,
+      "ratio": 0.014134275618374558
+    },
+    {
+      "value": "scene understanding",
+      "count": 12,
+      "ratio": 0.014134275618374558
+    }
+  ],
+  "l2_category_top": [
+    {
+      "value": "web",
+      "count": 97,
+      "ratio": 0.11425206124852769
+    },
+    {
+      "value": "image_retrieval",
+      "count": 92,
+      "ratio": 0.10836277974087162
+    },
+    {
+      "value": "map",
+      "count": 85,
+      "ratio": 0.10011778563015312
+    },
+    {
+      "value": "chart",
+      "count": 79,
+      "ratio": 0.09305064782096584
+    },
+    {
+      "value": "science & technology",
+      "count": 75,
+      "ratio": 0.08833922261484099
+    },
+    {
+      "value": "math",
+      "count": 63,
+      "ratio": 0.07420494699646643
+    },
+    {
+      "value": "finegrained_perception (instance-level)",
+      "count": 43,
+      "ratio": 0.050647820965842166
+    },
+    {
+      "value": "finegrained_perception (cross-instance)",
+      "count": 35,
+      "ratio": 0.04122497055359246
+    },
+    {
+      "value": "logic_reasoning",
+      "count": 29,
+      "ratio": 0.03415783274440518
+    },
+    {
+      "value": "counting",
+      "count": 29,
+      "ratio": 0.03415783274440518
+    },
+    {
+      "value": "relation_reasoning",
+      "count": 27,
+      "ratio": 0.03180212014134275
+    },
+    {
+      "value": "Spatial Understanding",
+      "count": 24,
+      "ratio": 0.028268551236749116
+    },
+    {
+      "value": "Reasoning/OCR with Complex Context",
+      "count": 22,
+      "ratio": 0.02591283863368669
+    },
+    {
+      "value": "coarse_perception",
+      "count": 21,
+      "ratio": 0.024734982332155476
+    },
+    {
+      "value": "medical_understanding",
+      "count": 20,
+      "ratio": 0.023557126030624265
+    },
+    {
+      "value": "Sequential Reasoning/Single-Step",
+      "count": 17,
+      "ratio": 0.020023557126030624
+    },
+    {
+      "value": "attribute_reasoning",
+      "count": 16,
+      "ratio": 0.01884570082449941
+    },
+    {
+      "value": "anomaly_detection",
+      "count": 14,
+      "ratio": 0.016489988221436984
+    },
+    {
+      "value": "action_recognition",
+      "count": 13,
+      "ratio": 0.015312131919905771
+    },
+    {
+      "value": "Reasoning/Autonomous_Driving",
+      "count": 11,
+      "ratio": 0.012956419316843345
+    }
+  ],
+  "release_notes": [
+    "The official Bench-C set is fixed at 849 questions and 19 single corruptions.",
+    "Mixed/task-oriented recipes in the code are exploratory and are not part of the main testbed definition.",
+    "Bench-C is a compact diagnostic testbed, not a broad general-purpose leaderboard.",
+    "Check the licenses of the original source benchmarks and image payloads before redistribution.",
+    "Model predictions, API outputs, and black-box samples may be subject to the corresponding model provider terms."
+  ]
+}

@@ -1,0 +1,23 @@
+# Local caches and bytecode
+__pycache__/
+.pytest_cache/
+*.pyc
+.agents/
+.codex/
+
+# Large generated datasets are released separately or regenerated.
+data/bench_c_corrupted/
+*.zip
+
+# Local model outputs and intermediate analysis products.
+results/*
+!results/selection/
+!results/selection/end_scores.csv
+!results/selection/end_scores_report.json
+!results/selection/average_gini_score.json
+!results/selection/gini_per_question_summary_InternVL3.txt
+!results/selection/gini_per_question_summary_Moondream2.txt
+!results/selection/gini_per_question_summary_ovis2_1B.txt
+
+# Workspace-only archive for local, large, or deprecated artifacts.
+_workspace_archive/

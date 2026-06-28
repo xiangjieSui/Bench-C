@@ -1,0 +1,18 @@
+{
+  "index_column": "index",
+  "gt_column": "answer",
+  "pred_column": "prediction",
+  "model_column": "model",
+  "distortion_column": "distortion",
+  "severity_column": "severity",
+  "option_mode": "logits",
+  "option_columns": {
+    "A": "logit_A",
+    "B": "logit_B",
+    "C": "logit_C",
+    "D": "logit_D",
+    "E": "logit_E"
+  },
+  "default_choice_count": 5,
+  "path_regex": ""
+}

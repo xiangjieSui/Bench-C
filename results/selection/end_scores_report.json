@@ -1,0 +1,18 @@
+{
+  "input_files": [
+    "results/selection/gini_per_question_summary_InternVL3.txt",
+    "results/selection/gini_per_question_summary_Moondream2.txt",
+    "results/selection/gini_per_question_summary_ovis2_1B.txt"
+  ],
+  "output_csv": "results/selection/end_scores.csv",
+  "rows": 4000,
+  "selector_columns": [
+    "InternVL3",
+    "Moondream2",
+    "ovis2_1B"
+  ],
+  "average_gini_score_nonnull": 4000,
+  "has_category_metadata": true,
+  "status": "ready",
+  "note": "sampled_val falls back to average_gini_score unless an original semantic score is provided."
+}
