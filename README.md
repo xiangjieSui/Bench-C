@@ -92,8 +92,10 @@ signals.
 
 ### 🧩 Testbed Composition
 
-Bench-C contains **849** selected multiple-choice samples. The released TSV
-contains 129 fine-grained `category` values and 28 coarser `l2-category`
+Bench-C contains **849** selected multiple-choice samples. Under the official
+protocol, these clean samples yield **80,655** corrupted instances
+(`849 × 19 × 5`) across 19 corruption types and 5 severity levels. The released
+TSV contains 129 fine-grained `category` values and 28 coarser `l2-category`
 values. Each row includes a question, answer options, the ground-truth answer,
 category metadata, and image information.
 
@@ -681,8 +683,8 @@ If you find Bench-C useful in your research, please cite:
 
 ```bibtex
 @article{benchc2026,
-  title={Bench-C: Corruption Robustness Diagnostics for VLMs},
-  author={Bench-C Authors},
+  title={Diagnosing Corruption-Induced Reliability Failures in Vision-Language Models},
+  author={Xiangjie Sui, Songyang Li, Hanwei Zhu, Baoliang Chen, Yuming Fang, and Xin Sun},
   journal={arXiv preprint arXiv:2511.19032},
   year={2026}
 }
