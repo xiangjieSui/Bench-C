@@ -1,11 +1,27 @@
+<div align="center">
+
 # Bench-C: Corruption Robustness Diagnostics for VLMs
 
-This repository contains the public code for **Bench-C**, a corruption
-robustness diagnostic testbed for vision-language models (VLMs).
-Bench-C is designed to diagnose how visual corruptions change a model's
-prediction structure.
+**A diagnostic testbed for understanding how visual corruptions change VLM prediction structure.**
 
-**Paper**: [arxiv.org/abs/2511.19032](https://arxiv.org/abs/2511.19032)
+[![Python](https://img.shields.io/badge/python-3.10-blue.svg)](environment.yml)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Testbed](https://img.shields.io/badge/testbed-Bench--C-blueviolet.svg)](#2-bench-c)
+[![Paper](https://img.shields.io/badge/paper-arXiv%3A2511.19032-b31b1b.svg)](https://arxiv.org/abs/2511.19032)
+
+[Paper](https://arxiv.org/abs/2511.19032) |
+[Data](#data-download) |
+[Dataset Card](docs/bench_c_dataset_card.md) |
+[Model Diagnosis](#3-diagnose-models-with-bench-c) |
+[Analysis Views](#4-analysis-and-visualization)
+
+</div>
+
+This repository contains the public code for **Bench-C**, a corruption
+robustness diagnostic testbed for vision-language models (VLMs). Bench-C is
+designed to diagnose how visual corruptions change a model's prediction
+structure, with emphasis on distribution-level diagnosis beyond leaderboard
+ranking.
 
 ## Table of Contents
 
@@ -21,6 +37,13 @@ prediction structure.
 Bench-C provides a fixed multiple-choice testbed, corruption utilities, model
 evaluation interfaces, RAS-based diagnostic metrics, black-box distribution
 estimation, and analysis views for coarse-to-fine robustness diagnosis.
+
+| Component | What It Provides |
+|---|---|
+| Bench-C testbed | 849 selected MCQ samples with 19 corruptions and 5 severity levels. |
+| Evaluation interface | Open-source direct logits/likelihood scores and black-box sampling-based distributions. |
+| Core diagnostics | `dAcc`, `dS`, `dC`, and `RAS` for paired clean-corrupted analysis. |
+| Analysis views | Aggregate, state, trajectory, component, and severity-conditioned summaries. |
 
 The workflow is:
 
