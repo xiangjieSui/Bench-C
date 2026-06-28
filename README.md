@@ -491,7 +491,7 @@ python -m src.prepare_prediction_csv \
 Generate per-sample metrics and per-distortion summaries:
 
 ```bash
-PYTHONPATH=src python -m src.summary \
+python -m src.summary \
   --root_dir results/model_predictions/Qwen2.5-VL \
   --out_dir results/robustness/Qwen2.5-VL
 ```

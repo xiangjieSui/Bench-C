@@ -1,11 +1,10 @@
 """
-Prepare selector-sensitivity input scaffolds from the fixed Bench-C split.
+Prepare selector-sensitivity inputs from the fixed Bench-C split.
 
-This helper does not create new benchmark questions or a new selected subset.
+This helper does not create new questions or a new selected subset.
 It joins the existing candidate TSV and Bench-C TSV, marks which candidate rows
 are in the official split, and optionally merges real selector-score CSV files.
-Without score columns, the output is a scaffold only and should not be used as
-evidence for selector sensitivity.
+With score columns, the output can be used by `src.selection_sensitivity`.
 """
 
 import argparse
@@ -40,10 +39,10 @@ def _score_columns(df: pd.DataFrame) -> List[str]:
 
 
 def _merge_score_csvs(base: pd.DataFrame, score_csvs: List[str]) -> pd.DataFrame:
-    """Merge released selector-score artifacts into the candidate scaffold.
+    """Merge released selector-score artifacts into the candidate table.
 
     Score files are joined by `index`. They provide the Gini/semantic/model
-    columns that explain why rows were selected; without them the scaffold only
+    columns that explain why rows were selected; without them the output only
     records official split membership.
     """
     merged = base.copy()
@@ -65,7 +64,7 @@ def prepare_selector_input(
     score_csvs: Optional[List[str]] = None,
     report_json: Optional[str] = None,
 ) -> Dict[str, object]:
-    """Create a selector-sensitivity input scaffold or scored input CSV."""
+    """Create a selector-sensitivity input CSV."""
     candidate = _read_table(candidate_tsv)
     selected = _read_table(selected_tsv)
     if "index" not in candidate.columns or "index" not in selected.columns:
@@ -83,7 +82,7 @@ def prepare_selector_input(
     selector_cols = _score_columns(out)
     has_gini = "average_gini_score" in out.columns
     has_semantic = "sampled_val" in out.columns
-    status = "ready" if has_gini or selector_cols else "scaffold_only"
+    status = "ready" if has_gini or selector_cols else "membership_only"
     missing = []
     if not has_gini and not selector_cols:
         missing.append("average_gini_score or numeric selector columns")
@@ -102,8 +101,8 @@ def prepare_selector_input(
         "selector_columns": selector_cols,
         "missing_for_full_sensitivity": missing,
         "note": (
-            "Use this scaffold to join real selector scores. Do not treat a "
-            "scaffold_only output as selector-sensitivity evidence."
+            "Rows without selector-score columns record split membership only. "
+            "Merge score CSVs before running selector-sensitivity analysis."
         ),
     }
     if report_json:
@@ -114,10 +113,10 @@ def prepare_selector_input(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare selector-sensitivity input scaffold")
+    parser = argparse.ArgumentParser(description="Prepare selector-sensitivity input CSV")
     parser.add_argument("--candidate-tsv", default="data/candidate_sets/candidate_sets.tsv")
     parser.add_argument("--selected-tsv", default="data/bench_c/bench_c.tsv")
-    parser.add_argument("--output-csv", default="results/selection/end_scores_skeleton.csv")
+    parser.add_argument("--output-csv", default="results/selection/end_scores_membership.csv")
     parser.add_argument(
         "--score-csvs",
         nargs="+",
@@ -127,7 +126,7 @@ def main() -> None:
             "Without this, the output only marks official split membership."
         ),
     )
-    parser.add_argument("--report-json", default="results/selection/end_scores_skeleton_report.json")
+    parser.add_argument("--report-json", default="results/selection/end_scores_membership_report.json")
     args = parser.parse_args()
     print(json.dumps(prepare_selector_input(
         candidate_tsv=args.candidate_tsv,

@@ -219,8 +219,8 @@ def render_diagnostic_summary(
         "## Diagnostic Interpretation",
         "",
         "Use this result to assess black-box applicability. Repeated stochastic decoding estimates option distributions without privileged logits, "
-        "but reports should include sample count, temperature, and the extra inference cost. If a reference/direct-logit file is provided, "
-        "use top-1 agreement, JS divergence, and confidence correlation as consistency evidence rather than claiming exact equivalence.",
+        "and reports should include sample count, temperature, and the extra inference cost. If a reference/direct-logit file is provided, "
+        "top-1 agreement, JS divergence, and confidence correlation provide consistency checks.",
     ])
     return "\n".join(lines)
 

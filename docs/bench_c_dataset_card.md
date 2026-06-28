@@ -58,15 +58,3 @@ The official Bench-C testbed keeps the question set and the 19 single-corruption
 | counting | 29 | 3.42% |
 | relation_reasoning | 27 | 3.18% |
 | Spatial Understanding | 24 | 2.83% |
-
-## Usage And Release Notes
-
-- The official Bench-C set is fixed at 849 questions and 19 single corruptions.
-- Mixed/task-oriented recipes in the code are exploratory and are not part of the main testbed definition.
-- Bench-C is a compact diagnostic testbed, not a broad general-purpose leaderboard.
-- Check the licenses of the original source benchmarks and image payloads before redistribution.
-- Model predictions, API outputs, and black-box samples may be subject to the corresponding model provider terms.
-
-## Recommended Citation/Reporting
-
-When reporting Bench-C results, state the model version, prompt format, corruption list, severity levels, whether option probabilities come from logits or sampling, and the exact metric aggregation procedure.

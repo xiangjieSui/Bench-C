@@ -1,11 +1,8 @@
 """Reconstruct and validate the released Bench-C split.
 
-This CLI is intentionally conservative: exact reconstruction of the public
-split uses the released candidate pool plus the official TSV when available.
-The selector-score CSV is merged into the report as provenance for the sampling
-process, but the current released score file is not treated as the sole source
-of truth because it may be an analysis scaffold rather than a complete split
-manifest.
+Exact reconstruction uses the released candidate pool and, when available, the
+official Bench-C TSV. Selector-score CSVs are merged into the report as
+selection provenance.
 """
 
 import argparse

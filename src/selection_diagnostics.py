@@ -3,9 +3,8 @@ Low-cost diagnostics for Bench-C selection rationale.
 
 The report compares candidate and selected TSV files by source/category fields
 and optionally joins a score CSV to summarize corruption-inconsistency scores.
-It supports release diagnostics for checking whether Bench-C is selected by
-corruption-induced model instability rather than by a separate visual filter or
-by simply choosing hard/text-prior questions.
+It supports release diagnostics for checking whether Bench-C selection is tied
+to corruption-induced model instability, visual diversity, and task coverage.
 """
 
 import argparse

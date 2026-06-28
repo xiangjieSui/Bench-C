@@ -11,6 +11,6 @@ templates as experimental evidence.
 - `src.prepare_prediction_csv`: helper for converting `src.evaluate` outputs into the prediction CSV schema above.
 - `summary_by_distortion_template.csv`: input for `src.metric_comparison`.
 - `end_scores_template.csv`: input for `src.selection_sensitivity`.
-- `src.prepare_selector_input`: helper for building a non-evidence selector-score scaffold from the fixed candidate/Bench-C TSVs.
+- `src.prepare_selector_input`: helper for joining candidate membership with optional selector-score CSVs.
 - `gpt4o_sampling_template.json`: input for `src.blackbox_sampling`.
 - `src.prepare_blackbox_pilot`: helper for creating a fixed-split, cost-control API pilot TSV from the official Bench-C TSV.

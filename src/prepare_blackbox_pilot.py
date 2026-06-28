@@ -2,8 +2,7 @@
 Prepare a small fixed-split TSV for black-box sampling pilots.
 
 The output is a cost-control input for API evaluation only. It is sampled from
-the existing Bench-C TSV and must not be described as a new benchmark subset or
-as a replacement for the official 849-question split.
+the fixed Bench-C TSV and is intended for pilot runs before full evaluation.
 """
 
 import argparse
@@ -65,7 +64,7 @@ def prepare_blackbox_pilot(
         "seed": int(seed),
         "stratify_col": stratify_col if stratify_col in df.columns else None,
         "unique_categories": int(subset[stratify_col].nunique()) if stratify_col in subset.columns else None,
-        "note": "Cost-control API pilot sampled from the fixed Bench-C split; not a new official benchmark subset.",
+        "note": "Cost-control API pilot sampled from the fixed Bench-C split for preliminary black-box evaluation.",
     }
     if report_json:
         os.makedirs(os.path.dirname(report_json) or ".", exist_ok=True)

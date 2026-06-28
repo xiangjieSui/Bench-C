@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 try:
     from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single
-except ImportError:  # Support direct execution with PYTHONPATH=src.
+except ImportError:  # Support direct script execution.
     from metrics import compute_metric_suite, compute_metrics, entropy, ece_single
 
 

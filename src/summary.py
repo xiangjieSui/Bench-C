@@ -15,9 +15,9 @@ Example:
     from src.summary import process_robustness_results
 
     process_robustness_results(
-        root_dir="data/Large_model_results/SAIL-VL-1.6-8B",
-        out_dir="data/robustness_results",
-        gini_json_path="data/average_gini_score.json"
+        root_dir="results/model_predictions/Qwen2.5-VL",
+        out_dir="results/robustness/Qwen2.5-VL",
+        gini_json_path="results/selection/average_gini_score.json"
     )
 """
 
@@ -34,7 +34,7 @@ import pandas as pd
 try:
     from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single
     from .utils import LETTER_TO_IDX, find_col
-except ImportError:  # Support direct execution with PYTHONPATH=src.
+except ImportError:  # Support direct script execution.
     from metrics import compute_metric_suite, compute_metrics, entropy, ece_single
     from utils import LETTER_TO_IDX, find_col
 
@@ -829,9 +829,9 @@ def process_robustness_results(
 
     Example:
         >>> df = process_robustness_results(
-        ...     root_dir="data/Large_model_results/SAIL-VL-1.6-8B",
-        ...     out_dir="data/robustness_results",
-        ...     gini_json_path="data/average_gini_score.json"
+        ...     root_dir="results/model_predictions/Qwen2.5-VL",
+        ...     out_dir="results/robustness/Qwen2.5-VL",
+        ...     gini_json_path="results/selection/average_gini_score.json"
         ... )
     """
     root = Path(root_dir)
@@ -968,7 +968,7 @@ def main():
     parser.add_argument(
         "--verbose",
         action="store_true",
-        default=True,
+        default=False,
         help="Print progress info"
     )
 
