@@ -213,7 +213,7 @@ from src.utils import compute_gini_scores_from_shards, save_gini_summary
 
 gini_dict, distortions, indices = compute_gini_scores_from_shards(
     root_dir="/path/to/model_results",
-    expect_shards=6
+    expect_shards=5  # Explicitly reads severity suffixes 1-5, never clean suffix 0.
 )
 
 save_gini_summary(
@@ -507,6 +507,27 @@ true_idx = 0
 metrics = compute_metrics(p_clean, p_corrupt, true_idx)
 print(metrics)
 ```
+
+Each vector must contain only the question's valid options. For right-padded
+vectors, pass `num_options=K` to `compute_metrics` or `compute_metric_suite`.
+Entropy is normalized by `log(K)`, using the actual option count, not the padded
+vector width. Single-option questions do not have a defined normalized entropy.
+
+Probability inputs are sum-normalized without softmax. For raw logits, use
+`src.metrics.logits_to_probs` first, or set `from_logits=True` in
+`CorruptionRobustnessEvaluator`. Pass `choices_per_sample` for variable-option
+batches; padding is removed before softmax. Inputs must contain valid option
+distributions.
+
+Dataset metrics use ordinary arithmetic means. For CSV summaries,
+`python -m src.summary` accepts `--from_logits` for raw logit inputs. CSV rows
+declare their actual option count in `QuestionType` (for example, `3-choice`).
+Summary outputs record the input type and aggregation mode.
+
+Responsiveness `kappa` uses the five corrupted predictions at levels 1-5,
+excluding the clean prediction. Missing or duplicate severity files raise an
+error. Option counts come from option metadata. Per-question responsiveness is
+the mean over available corruption types.
 
 <a id="4-analysis-and-visualization"></a>
 

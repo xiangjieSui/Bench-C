@@ -3,17 +3,16 @@ Robustness evaluation metrics for VLMs under visual corruptions.
 
 This module implements the CorruptionRobustnessEvaluator class for computing
 per-sample and dataset-level robustness metrics including RAS (Robustness
-Alignment Score), ECE (Expected Calibration Error), and their Gini-weighted
-aggregations.
+Alignment Score), ECE (Expected Calibration Error), and arithmetic means.
 """
 
 import numpy as np
 from typing import Dict, List, Optional, Tuple, Union
 
 try:
-    from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single
+    from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single, normalize_probs, logits_to_probs, metric_mean
 except ImportError:  # Support direct script execution.
-    from metrics import compute_metric_suite, compute_metrics, entropy, ece_single
+    from metrics import compute_metric_suite, compute_metrics, entropy, ece_single, normalize_probs, logits_to_probs, metric_mean
 
 
 # ---------------------------------------------------------------------------
@@ -25,7 +24,7 @@ class CorruptionRobustnessEvaluator:
     Evaluate model robustness under visual corruptions.
 
     Computes per-sample metrics (dAcc, dS, dC, RAS) comparing clean vs degraded
-    predictions, and dataset-level aggregations with Gini-score weighting.
+    predictions, and arithmetic dataset-level means.
 
     Attributes:
         orig: Probability distributions for clean inputs (N x K).
@@ -43,7 +42,7 @@ class CorruptionRobustnessEvaluator:
         probs_or_logits_deg: np.ndarray,
         preds_deg: np.ndarray,
         labels: np.ndarray,
-        from_logits: bool = True,
+        from_logits: bool = False,
         choices_per_sample: Optional[List[int]] = None,
     ):
         """
@@ -55,8 +54,9 @@ class CorruptionRobustnessEvaluator:
             probs_or_logits_deg: Degraded prediction distributions.
             preds_deg: Predicted indices for degraded inputs.
             labels: Ground truth indices (0-based).
-            from_logits: If True, apply softmax to convert logits to probabilities.
+            from_logits: Defaults to False (probabilities). Set True for logits.
             choices_per_sample: Actual number of choices per sample (for variable-K).
+                Omit only when all columns represent valid options for every row.
         """
         self.orig = np.array(probs_or_logits_orig, dtype=float)
         self.deg = np.array(probs_or_logits_deg, dtype=float)
@@ -64,20 +64,21 @@ class CorruptionRobustnessEvaluator:
         self.preds_deg = np.array(preds_deg, dtype=int)
         self.labels = np.array(labels, dtype=int)
 
-        # Convert logits to probabilities if needed
-        if from_logits:
-            self.orig = self._softmax(self.orig)
-            self.deg = self._softmax(self.deg)
-
-        self._validate()
+        if self.orig.ndim != 2 or self.orig.shape != self.deg.shape:
+            raise ValueError("Clean and corrupted inputs must have matching (N, K) shapes")
         self.N, self.K = self.orig.shape
+        if any(v.shape != (self.N,) for v in (self.labels, self.preds_orig, self.preds_deg)):
+            raise ValueError("Labels and predictions must have shape (N,)")
 
         # Handle variable number of choices per sample
         if choices_per_sample is None:
             self.choices = np.full((self.N,), fill_value=self.K, dtype=int)
         else:
+            raw_choices = np.asarray(choices_per_sample)
             self.choices = np.asarray(choices_per_sample, dtype=int)
-            if self.choices.shape[0] != self.N:
+            if np.any(raw_choices != self.choices):
+                raise ValueError("Option counts must be integers")
+            if self.choices.shape != (self.N,):
                 raise ValueError(
                     f"choices_per_sample length ({self.choices.shape[0]}) "
                     f"must equal N ({self.N})"
@@ -85,26 +86,12 @@ class CorruptionRobustnessEvaluator:
             if np.any(self.choices <= 0) or np.any(self.choices > self.K):
                 raise ValueError("choices_per_sample values must be in [1, K]")
 
-    @staticmethod
-    def _softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
-        """Apply softmax to convert logits to probability distributions."""
-        x = x - np.max(x, axis=axis, keepdims=True)
-        ex = np.exp(x)
-        return ex / np.sum(ex, axis=axis, keepdims=True)
-
-    def _validate(self):
-        """Validate input dimensions and clip probabilities to valid range."""
-        assert self.orig.shape == self.deg.shape
-        assert self.orig.shape[0] == len(self.labels)
-        assert self.orig.shape[0] == len(self.preds_orig) == len(self.preds_deg)
-
-        if np.any(self.orig < -1e-9) or np.any(self.deg < -1e-9):
-            raise ValueError("Negative probability detected")
-
-        self.orig = np.clip(self.orig, 1e-12, 1.0)
-        self.deg = np.clip(self.deg, 1e-12, 1.0)
-        self.orig /= self.orig.sum(axis=1, keepdims=True)
-        self.deg /= self.deg.sum(axis=1, keepdims=True)
+        # Mask padding before normalization or softmax, including extreme padding logits.
+        convert = logits_to_probs if from_logits else normalize_probs
+        for values in (self.orig, self.deg):
+            for i, count in enumerate(self.choices):
+                values[i, :count] = convert(values[i, :count])
+                values[i, count:] = 0.0
 
     # ------------------------------------------------------------------
     # Per-Sample Computation
@@ -135,7 +122,7 @@ class CorruptionRobustnessEvaluator:
             except Exception:
                 true_idx = -1
 
-            if true_idx < 0 or true_idx >= K_i:
+            if K_i < 2 or true_idx < 0 or true_idx >= K_i:
                 dAcc_list.append(np.nan)
                 dS_list.append(np.nan)
                 dC_list.append(np.nan)
@@ -207,56 +194,48 @@ class CorruptionRobustnessEvaluator:
 
     def compute_dataset_level(
         self,
-        gini_scores: Optional[List[float]] = None
+        gini_scores: Optional[List[float]] = None,
+        aggregation: str = "mean",
     ) -> Dict[str, Union[float, List]]:
         """
-        Compute dataset-level metrics with Gini-score weighted aggregation.
+        Compute arithmetic means over valid samples.
 
         Args:
-            gini_scores: Per-sample Gini scores for weighting (required).
+            gini_scores: Optional selection metadata, not evaluation weights.
+            aggregation: "mean".
 
         Returns:
-            Dict with mean_dS, mean_dC, mean_RAS, ECE metrics, and Gini-weighted variants.
+            Dict with mean_dS, mean_dC, mean_RAS and baseline metrics.
         """
         per = self.compute_per_sample()
         mean_dAcc = float(np.nanmean(per["dAcc"]))
 
-        # Gini-weighted aggregation
-        if gini_scores is None:
-            raise ValueError("gini_scores is required for dataset-level aggregation")
+        if aggregation != "mean":
+            raise ValueError("Only arithmetic-mean aggregation is supported")
 
-        gini_arr = np.asarray(gini_scores, dtype=float)
-        if gini_arr.shape[0] != self.N:
-            raise ValueError(f"gini_scores length mismatch: expected {self.N}")
-
-        def gini_weighted_mean(values: np.ndarray) -> float:
-            """Compute Gini-weighted mean, ignoring NaN values."""
-            mask = (~np.isnan(values)) & (~np.isnan(gini_arr))
-            w, v = gini_arr[mask], values[mask]
-            if w.size == 0 or np.nansum(w) <= 0.0:
-                raise ValueError("No valid weights for aggregation")
-            return float((w * v).sum() / float(np.nansum(w)))
+        def structural_mean(values: np.ndarray) -> float:
+            return metric_mean(values)
 
         # Per-sample ECE using ece_single
-        ece0 = gini_weighted_mean(per["C_O"])
-        eced = gini_weighted_mean(per["C_O_deg"])
+        ece0 = structural_mean(per["C_O"])
+        eced = structural_mean(per["C_O_deg"])
         dECE = eced - ece0
 
-        mean_dS = gini_weighted_mean(per["dS"])
-        mean_dC = gini_weighted_mean(per["dC"])
-        mean_RAS = gini_weighted_mean(per["RAS"])
+        mean_dS = structural_mean(per["dS"])
+        mean_dC = structural_mean(per["dC"])
+        mean_RAS = structural_mean(per["RAS"])
         mean_top1_consistency = float(np.nanmean(per["top1_consistency"]))
-        mean_dConfidence = gini_weighted_mean(per["dConfidence"])
-        mean_dBrier = gini_weighted_mean(per["dBrier"])
-        mean_dNLL = gini_weighted_mean(per["dNLL"])
-        mean_JS = gini_weighted_mean(per["JS"])
+        mean_dConfidence = structural_mean(per["dConfidence"])
+        mean_dBrier = structural_mean(per["dBrier"])
+        mean_dNLL = structural_mean(per["dNLL"])
+        mean_JS = structural_mean(per["JS"])
         absolute_robustness_score = float(np.nanmean(per["absolute_robustness"]))
         relative_robustness_score = (
             absolute_robustness_score / (absolute_robustness_score - mean_dAcc)
             if (absolute_robustness_score - mean_dAcc) > 1e-12
             else float("nan")
         )
-        S_O_G = gini_weighted_mean(per["S_O"])
+        S_O_G = structural_mean(per["S_O"])
 
         return dict(
             mean_dAcc=mean_dAcc,

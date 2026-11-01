@@ -8,7 +8,7 @@ Pipeline:
     1. Load clean (severity=0) and corrupted (severity=1-5) prediction CSVs
     2. Merge clean/corrupted on sample Index
     3. Compute per-sample metrics (dAcc, dS, dC, RAS, etc.)
-    4. Aggregate to dataset-level metrics (Gini-weighted means)
+    4. Aggregate to dataset-level metrics (arithmetic means by default)
     5. Save per-sample CSVs and summary CSV
 
 Example:
@@ -32,10 +32,10 @@ import numpy as np
 import pandas as pd
 
 try:
-    from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single
+    from .metrics import compute_metric_suite, compute_metrics, entropy, ece_single, normalize_probs, logits_to_probs, metric_mean
     from .utils import LETTER_TO_IDX, find_col
 except ImportError:  # Support direct script execution.
-    from metrics import compute_metric_suite, compute_metrics, entropy, ece_single
+    from metrics import compute_metric_suite, compute_metrics, entropy, ece_single, normalize_probs, logits_to_probs, metric_mean
     from utils import LETTER_TO_IDX, find_col
 
 
@@ -203,20 +203,21 @@ def parse_question_type(qt: Union[str, float, None]) -> int:
         qt: Question type string (e.g., '5-choice', '4-choice').
 
     Returns:
-        Number of choices (2-5), default 5 if unparseable.
+        Number of choices (1-5). Missing/invalid metadata raises.
     """
     if pd.isna(qt) or qt == "":
-        return 5
+        raise ValueError("QuestionType is required to identify the actual option count")
     m = re.search(r'(\d+)', str(qt))
-    if m:
+    if m and 1 <= int(m.group(1)) <= 5:
         return int(m.group(1))
-    return 5
+    raise ValueError(f"Invalid QuestionType: {qt!r}")
 
 
 def build_probs_array_from_row(
     row: pd.Series,
     K: int,
-    suffix: str = ""
+    suffix: str = "",
+    from_logits: bool = False,
 ) -> np.ndarray:
     """
     Build probability array from prediction row.
@@ -225,29 +226,23 @@ def build_probs_array_from_row(
         row: DataFrame row with prediction columns.
         K: Number of choices.
         suffix: Column suffix ('_orig' or '_deg').
+        from_logits: Apply softmax only when True. Default inputs are probabilities.
 
     Returns:
         Normalized probability array of shape (K,).
     """
+    if not 1 <= K <= 5:
+        raise ValueError("Option count must be in [1, 5]")
     vals = []
-    for c in ["A", "B", "C", "D", "E"]:
+    for c in "ABCDE"[:K]:
         key = c + suffix
         v = row.get(key, "")
-        try:
-            fv = float(v) if v != "" else 0.0
-        except Exception:
-            try:
-                fv = float(str(v).replace(",", ""))
-            except Exception:
-                fv = 0.0
+        if pd.isna(v) or str(v).strip() == "":
+            raise ValueError(f"Missing option value: {key}")
+        fv = float(str(v).replace(",", ""))
         vals.append(fv)
-    arr = np.array(vals[:K], dtype=float)
-    s = arr.sum()
-    if s == 0.0:
-        arr = np.ones(K, dtype=float) / float(K)
-    else:
-        arr = arr / s
-    return arr
+    convert = logits_to_probs if from_logits else normalize_probs
+    return convert(vals)
 
 
 def infer_pred_index(pred_field: Union[str, float, None], K: int) -> Optional[int]:
@@ -379,7 +374,7 @@ def compute_per_sample_metrics(
         norm_idx = strip_trailing_digit_suffix(orig_idx)
         normalized_indices.append(norm_idx if norm_idx else orig_idx)
 
-        if true_idx < 0 or true_idx >= K_i:
+        if K_i < 2 or true_idx < 0 or true_idx >= K_i:
             dAcc_list.append(np.nan)
             dS_list.append(np.nan)
             dC_list.append(np.nan)
@@ -460,30 +455,26 @@ def compute_per_sample_metrics(
 # Dataset-Level Aggregation
 # ---------------------------------------------------------------------------
 
-def _gini_weighted_mean(values: np.ndarray, gini_arr: np.ndarray) -> float:
-    """Compute Gini-weighted mean, ignoring NaN values."""
-    mask = (~np.isnan(values)) & (~np.isnan(gini_arr))
-    w, v = gini_arr[mask], values[mask]
-    if w.size == 0 or np.nansum(w) <= 0.0:
-        return np.nan
-    return float((w * v).sum() / float(np.nansum(w)))
-
-
 def compute_dataset_metrics(
     per_sample: Dict[str, List],
-    gini_scores: List[float],
+    gini_scores: Optional[List[float]] = None,
+    aggregation: str = "mean",
 ) -> Dict[str, float]:
     """
-    Compute dataset-level metrics with Gini-weighted aggregation.
+    Compute arithmetic means over valid samples.
 
     Args:
         per_sample: Per-sample metrics dictionary.
-        gini_scores: Per-sample Gini scores.
+        gini_scores: Optional selection metadata, not evaluation weights.
+        aggregation: "mean".
 
     Returns:
         Dict with dataset-level metrics.
     """
-    gini_arr = np.asarray(gini_scores, dtype=float)
+    if aggregation != "mean":
+        raise ValueError("Only arithmetic-mean aggregation is supported")
+
+    structural_mean = metric_mean
 
     dAcc_arr = np.array(per_sample["dAcc"], dtype=float)
     dS_arr = np.array(per_sample["dS"], dtype=float)
@@ -499,27 +490,27 @@ def compute_dataset_metrics(
     C_O_deg_arr = np.array(per_sample["C_O_deg"], dtype=float)
     S_O_arr = np.array(per_sample["S_O"], dtype=float)
 
-    # Gini-weighted aggregations
+    # All per-sample metrics use the same arithmetic aggregation.
     mean_dAcc = float(np.nanmean(dAcc_arr))
-    mean_dS = _gini_weighted_mean(dS_arr, gini_arr)
-    mean_dC = _gini_weighted_mean(dC_arr, gini_arr)
-    mean_RAS = _gini_weighted_mean(RAS_arr, gini_arr)
+    mean_dS = structural_mean(dS_arr)
+    mean_dC = structural_mean(dC_arr)
+    mean_RAS = structural_mean(RAS_arr)
     mean_top1_consistency = float(np.nanmean(top1_consistency_arr))
-    mean_dConfidence = _gini_weighted_mean(dConfidence_arr, gini_arr)
-    mean_dBrier = _gini_weighted_mean(dBrier_arr, gini_arr)
-    mean_dNLL = _gini_weighted_mean(dNLL_arr, gini_arr)
-    mean_JS = _gini_weighted_mean(JS_arr, gini_arr)
+    mean_dConfidence = structural_mean(dConfidence_arr)
+    mean_dBrier = structural_mean(dBrier_arr)
+    mean_dNLL = structural_mean(dNLL_arr)
+    mean_JS = structural_mean(JS_arr)
     absolute_robustness_score = float(np.nanmean(abs_robustness_arr))
     clean_accuracy = absolute_robustness_score - mean_dAcc
     relative_robustness_score = (
         absolute_robustness_score / clean_accuracy
         if clean_accuracy > 1e-12 else np.nan
     )
-    ECE0 = _gini_weighted_mean(C_O_arr, gini_arr)
-    ECEd = _gini_weighted_mean(C_O_deg_arr, gini_arr)
-    mean_S_O = _gini_weighted_mean(S_O_arr, gini_arr)
-    mean_C_O = _gini_weighted_mean(C_O_arr, gini_arr)
-    mean_C_O_deg = _gini_weighted_mean(C_O_deg_arr, gini_arr)
+    ECE0 = structural_mean(C_O_arr)
+    ECEd = structural_mean(C_O_deg_arr)
+    mean_S_O = structural_mean(S_O_arr)
+    mean_C_O = structural_mean(C_O_arr)
+    mean_C_O_deg = structural_mean(C_O_deg_arr)
 
     return dict(
         mean_dAcc=mean_dAcc,
@@ -583,6 +574,8 @@ def process_single_distortion(
     distortion: str,
     gini_map: Dict[str, float],
     verbose: bool = True,
+    from_logits: bool = False,
+    aggregation: str = "mean",
 ) -> Optional[Dict]:
     """
     Process all severity levels for a single distortion type.
@@ -731,15 +724,12 @@ def process_single_distortion(
             indices.append(idx)
 
             qt = row.get('QuestionType_orig', row.get('QuestionType', None))
-            if qt is None or pd.isna(qt) or str(qt).strip() == "":
-                K = 5
-            else:
-                K = parse_question_type(qt)
+            K = parse_question_type(qt)
             ks.append(K)
 
             # Build probabilities
-            p_orig = build_probs_array_from_row(row, K, suffix='_orig')
-            p_deg = build_probs_array_from_row(row, K, suffix='_deg')
+            p_orig = build_probs_array_from_row(row, K, suffix='_orig', from_logits=from_logits)
+            p_deg = build_probs_array_from_row(row, K, suffix='_deg', from_logits=from_logits)
 
             probs_orig[i, :K] = p_orig
             probs_deg[i, :K] = p_deg
@@ -749,8 +739,10 @@ def process_single_distortion(
             # Predictions
             po = row.get('Pred_orig', row.get('Pred', ''))
             pd_ = row.get('Pred_deg', row.get('Pred', ''))
-            preds_orig[i] = infer_pred_index(po, K) or int(np.argmax(p_orig[:K]))
-            preds_deg[i] = infer_pred_index(pd_, K) or int(np.argmax(p_deg[:K]))
+            pred_orig = infer_pred_index(po, K)
+            pred_deg = infer_pred_index(pd_, K)
+            preds_orig[i] = int(np.argmax(p_orig)) if pred_orig is None else pred_orig
+            preds_deg[i] = int(np.argmax(p_deg)) if pred_deg is None else pred_deg
 
             # Labels
             gt = row.get('GT_orig', row.get('GT', ''))
@@ -777,7 +769,7 @@ def process_single_distortion(
         )
 
         # Compute dataset-level metrics
-        dataset_metrics = compute_dataset_metrics(per_sample, gini_scores)
+        dataset_metrics = compute_dataset_metrics(per_sample, gini_scores, aggregation=aggregation)
 
         # Add accuracy metrics
         mask_valid = labels >= 0
@@ -794,6 +786,8 @@ def process_single_distortion(
             "distortion": distortion,
             "severity": sev,
             "num_samples": N,
+            "input_type": "logits" if from_logits else "probabilities",
+            "aggregation": aggregation,
             "accuracy_orig": acc_orig,
             "accuracy_deg": acc_deg,
             "dAccuracy": dAcc,
@@ -812,6 +806,8 @@ def process_robustness_results(
     gini_json_path: Optional[str] = None,
     verbose: bool = True,
     save_per_sample: bool = True,
+    from_logits: bool = False,
+    aggregation: str = "mean",
 ) -> pd.DataFrame:
     """
     Process model prediction results and generate robustness metrics summary.
@@ -820,9 +816,11 @@ def process_robustness_results(
         root_dir: Root directory containing distortion subdirectories with CSV files.
                   Expected structure: root_dir/{distortion}/{model}_{distortion}_{severity}.csv
         out_dir: Output directory for results.
-        gini_json_path: Optional path to JSON with average_gini_score for weighting.
+        gini_json_path: Optional per-sample selection metadata.
         verbose: Print progress information.
         save_per_sample: If True, save per-sample CSV for each distortion/severity.
+        from_logits: Set True only for raw option logits in CSV columns A-E.
+        aggregation: "mean".
 
     Returns:
         DataFrame with dataset-level summary for each distortion/severity.
@@ -858,6 +856,8 @@ def process_robustness_results(
             distortion=distortion,
             gini_map=gini_map,
             verbose=verbose,
+            from_logits=from_logits,
+            aggregation=aggregation,
         )
 
         if results is None:
@@ -896,6 +896,8 @@ def process_robustness_results(
                 'distortion': result['distortion'],
                 'severity': result['severity'],
                 'num_samples': result['num_samples'],
+                'input_type': result['input_type'],
+                'aggregation': result['aggregation'],
                 'accuracy_orig': result['accuracy_orig'],
                 'accuracy_deg': result['accuracy_deg'],
                 'dAccuracy': result['dAccuracy'],
@@ -972,6 +974,9 @@ def main():
         help="Print progress info"
     )
 
+    parser.add_argument("--from_logits", action="store_true", help="Input A-E columns contain logits, not probabilities")
+    parser.add_argument("--aggregation", choices=("mean",), default="mean",
+                        help="Arithmetic mean")
     args = parser.parse_args()
 
     process_robustness_results(
@@ -979,6 +984,8 @@ def main():
         out_dir=args.out_dir,
         gini_json_path=args.gini_json,
         verbose=args.verbose,
+        from_logits=args.from_logits,
+        aggregation=args.aggregation,
     )
 
 

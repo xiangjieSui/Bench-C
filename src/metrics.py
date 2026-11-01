@@ -34,8 +34,14 @@ def entropy(p: np.ndarray, K: int) -> float:
     Returns:
         Normalized entropy value in [0, 1].
     """
+    if K < 2:
+        raise ValueError("Normalized entropy requires at least two valid options")
+    p = np.asarray(p, dtype=float)
+    if p.ndim != 1 or len(p) != K:
+        raise ValueError("Entropy input must contain exactly K valid options")
     p = normalize_probs(p)
-    return -np.sum(p * np.log(p)) / np.log(K)
+    positive = p > 0
+    return float(-np.sum(p[positive] * np.log(p[positive])) / np.log(K))
 
 
 def ece_single(confidence: float, accuracy: float) -> float:
@@ -58,24 +64,54 @@ def ece_single(confidence: float, accuracy: float) -> float:
 
 def normalize_probs(p: Union[np.ndarray, List[float]]) -> np.ndarray:
     """
-    Convert a vector of scores/probabilities into a valid probability vector.
-
-    The helper is intentionally conservative: negative values are clipped and
-    all-zero vectors fall back to a uniform distribution.
+    Normalize nonnegative probabilities, never logits. Invalid vectors raise.
     """
     arr = np.asarray(p, dtype=float)
-    arr = np.clip(arr, EPS, None)
+    if arr.ndim != 1 or arr.size == 0 or not np.all(np.isfinite(arr)):
+        raise ValueError("Probabilities must be a nonempty finite vector")
+    if np.any(arr < 0):
+        raise ValueError("Negative probabilities: convert logits explicitly")
     total = float(np.sum(arr))
-    if total <= EPS:
-        return np.ones_like(arr, dtype=float) / float(len(arr))
+    if not np.isfinite(total) or total <= 0:
+        raise ValueError("Probabilities must have positive finite mass")
     return arr / total
+
+
+def logits_to_probs(logits: Union[np.ndarray, List[float]]) -> np.ndarray:
+    """Stable option-level softmax; -inf denotes an unavailable option score."""
+    arr = np.asarray(logits, dtype=float)
+    if (arr.ndim != 1 or not arr.size or np.any(np.isnan(arr))
+            or np.any(np.isposinf(arr)) or not np.any(np.isfinite(arr))):
+        raise ValueError("Logits require at least one finite score and no NaN/+inf")
+    return normalize_probs(np.exp(arr - np.max(arr)))
+
+
+def metric_mean(values) -> float:
+    """Arithmetic mean over finite per-sample values."""
+    values = np.asarray(values, dtype=float)
+    mask = np.isfinite(values)
+    return float(np.mean(values[mask])) if mask.any() else float("nan")
+
+
+def _option_pair(p_clean, p_corrupt, num_options=None):
+    clean, corrupt = np.asarray(p_clean, dtype=float), np.asarray(p_corrupt, dtype=float)
+    if clean.ndim != 1 or clean.shape != corrupt.shape:
+        raise ValueError("Clean and corrupted option vectors must have matching shapes")
+    if num_options is not None:
+        if not isinstance(num_options, (int, np.integer)) or not 2 <= num_options <= len(clean):
+            raise ValueError("num_options must be an integer in [2, vector width]")
+        clean, corrupt = clean[:num_options], corrupt[:num_options]
+    if len(clean) < 2:
+        raise ValueError("Metrics require at least two valid options")
+    return normalize_probs(clean), normalize_probs(corrupt)
 
 
 def kl_divergence(p: Union[np.ndarray, List[float]], q: Union[np.ndarray, List[float]]) -> float:
     """Compute KL(p || q) for two probability vectors."""
     p = normalize_probs(p)
     q = normalize_probs(q)
-    return float(np.sum(p * np.log(p / q)))
+    positive = p > 0
+    return float(np.sum(p[positive] * np.log(p[positive] / np.maximum(q[positive], EPS))))
 
 
 def js_divergence(p: Union[np.ndarray, List[float]], q: Union[np.ndarray, List[float]]) -> float:
@@ -164,7 +200,8 @@ def relative_robustness(acc_clean: float, acc_corrupt: float) -> float:
 def compute_metrics(
     p_clean: Union[np.ndarray, List[float]],
     p_corrupt: Union[np.ndarray, List[float]],
-    true_idx: int
+    true_idx: int,
+    num_options: int = None,
 ) -> Dict[str, float]:
     """
     Compute per-sample robustness metrics comparing clean vs corrupted predictions.
@@ -173,6 +210,8 @@ def compute_metrics(
         p_clean: Clean predicted probabilities, shape (K,).
         p_corrupt: Corrupted predicted probabilities, shape (K,).
         true_idx: Index of the ground-truth class (0-based).
+        num_options: Actual option count when vectors have right-hand padding.
+            Without this argument, vectors must contain valid options only.
 
     Returns:
         Dict with keys:
@@ -181,9 +220,10 @@ def compute_metrics(
         - dC: Calibration shift (ece_corrupt - ece_clean)
         - RAS: Robustness Alignment Score
     """
-    p_clean = normalize_probs(p_clean)
-    p_corrupt = normalize_probs(p_corrupt)
+    p_clean, p_corrupt = _option_pair(p_clean, p_corrupt, num_options)
     K = len(p_clean)
+    if not 0 <= true_idx < K:
+        raise ValueError("Ground-truth index is outside the valid options")
 
     # Accuracy shift
     acc_clean = 1.0 if np.argmax(p_clean) == true_idx else 0.0
@@ -207,14 +247,14 @@ def compute_metrics(
 def compute_metric_suite(
     p_clean: Union[np.ndarray, List[float]],
     p_corrupt: Union[np.ndarray, List[float]],
-    true_idx: int
+    true_idx: int,
+    num_options: int = None,
 ) -> Dict[str, float]:
     """
     Compute RAS and common robustness/calibration baselines, including
     per-sample absolute/relative robustness terms.
     """
-    p_clean = normalize_probs(p_clean)
-    p_corrupt = normalize_probs(p_corrupt)
+    p_clean, p_corrupt = _option_pair(p_clean, p_corrupt, num_options)
     K = len(p_clean)
 
     base = compute_metrics(p_clean, p_corrupt, true_idx)

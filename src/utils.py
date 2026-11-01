@@ -11,6 +11,7 @@ import re
 from collections import Counter, defaultdict
 from typing import Optional, List, Dict, Any, Union, Tuple
 import pandas as pd
+import numpy as np
 
 
 # ---------------------------------------------------------------------------
@@ -144,8 +145,10 @@ def gini_impurity(preds: List[str], n_choices: int) -> float:
     Returns:
         Normalized Gini impurity score.
     """
-    if n_choices <= 1:
-        return 0.0
+    if n_choices <= 1 or not preds:
+        raise ValueError("Responsiveness requires predictions and at least two options")
+    if any(p not in 'ABCDE'[:n_choices] for p in preds):
+        raise ValueError("Prediction is outside the valid option set")
     n = len(preds)
     counts = Counter(preds)
     probs = [count / n for count in counts.values()]
@@ -250,8 +253,7 @@ _index_qtype_counter_global: Dict[str, Counter] = defaultdict(Counter)
 def _extract_file_index(filename: str) -> int:
     """Extract numeric index from filename like 'results_001.xlsx'."""
     base = os.path.basename(filename)
-    # Try pattern: _<number>.xlsx
-    m = re.search(r'_(\d+)\.xlsx$', base, flags=re.IGNORECASE)
+    m = re.search(r'_(\d+)\.[^.]+$', base, flags=re.IGNORECASE)
     if m:
         return int(m.group(1))
     # Fallback: last number in filename
@@ -352,24 +354,24 @@ def _determine_n_choices(preds: List[str], opts_maps: List[Dict[str, int]], key:
     """
     Determine the number of choices for a question.
 
-    First tries consensus from option maps, then falls back to max letter seen.
+    Require consistent option metadata. Predicted letters do not identify K.
     """
     # Try consensus from option maps
     n_candidates = [om[key] for om in opts_maps if key in om]
     if n_candidates:
-        return Counter(n_candidates).most_common(1)[0][0]
+        if len(set(n_candidates)) != 1:
+            raise ValueError(f"Inconsistent option counts across severity levels: {key}")
+        return n_candidates[0]
 
-    # Fallback: infer from answer letters
-    letters = [p for p in preds if p in {'A', 'B', 'C', 'D', 'E'}]
-    if letters:
-        return max(ord(l) for l in letters) - ord('A') + 1
+    # Observed predictions cannot identify unchosen but valid options.
     return None
 
 
 def compute_gini_scores_from_shards(
     root_dir: str,
-    expect_shards: int = 6,
-    valid_exts: Tuple[str, ...] = ('.xlsx',)
+    expect_shards: int = 5,
+    valid_exts: Tuple[str, ...] = ('.xlsx',),
+    severity_levels: Tuple[int, ...] = (1, 2, 3, 4, 5),
 ) -> Tuple[Dict[str, Dict[str, float]], List[str], List[str]]:
     """
     Compute per-question Gini impurity scores across distortion types.
@@ -379,8 +381,9 @@ def compute_gini_scores_from_shards(
 
     Args:
         root_dir: Root directory containing distortion subdirectories.
-        expect_shards: Number of expected shards per distortion type.
+        expect_shards: Must match severity_levels (five corrupted levels by default).
         valid_exts: Valid file extensions to process.
+        severity_levels: Exact file suffixes to include; excludes clean level zero.
 
     Returns:
         Tuple of (distortion_index_gini, processed_distortions, ordered_indices)
@@ -390,6 +393,9 @@ def compute_gini_scores_from_shards(
     """
     global _index_qtype_counter_global
     _index_qtype_counter_global.clear()
+    if (len(set(severity_levels)) != len(severity_levels)
+            or len(severity_levels) != expect_shards or expect_shards < 2):
+        raise ValueError("expect_shards must match distinct explicit severity_levels")
 
     distortion_index_gini: Dict[str, Dict[str, float]] = {}
     processed_distortions: List[str] = []
@@ -402,21 +408,25 @@ def compute_gini_scores_from_shards(
 
         # Get sorted Excel files for this distortion
         xlsx_files = _list_distortion_files(dpath, distortion, valid_exts)
-        if len(xlsx_files) < expect_shards:
-            print(f"Missing files for '{distortion}': found {len(xlsx_files)}, "
-                  f"skipping (expected {expect_shards}). Path: {dpath}")
-            continue
-
-        selected = xlsx_files[:expect_shards]
+        by_level = {}
+        for path in xlsx_files:
+            level = _extract_file_index(path)
+            if level in severity_levels:
+                if level in by_level:
+                    raise ValueError(f"Duplicate severity {level} for {distortion}")
+                by_level[level] = path
+        missing = set(severity_levels) - by_level.keys()
+        if missing:
+            raise ValueError(f"Missing severity levels {sorted(missing)} for {distortion}")
+        selected = [by_level[level] for level in severity_levels]
         print(f"Processing: {distortion}, using files:")
         for s in selected:
             print(f"   {os.path.basename(s)}")
 
         # Read all shards
         dfs = [_read_excel_shard(p) for p in selected]
-        if None in dfs or len(dfs) != expect_shards:
-            print(f"Unable to read {expect_shards} shards, skipping {distortion}")
-            continue
+        if any(df is None for df in dfs):
+            raise ValueError(f"Unable to read shards for {distortion}")
 
         # Extract predictions from each shard
         all_preds: List[Dict[str, str]] = []
@@ -521,16 +531,16 @@ def save_gini_summary(
             )
 
             row_vals = []
-            sum_gini = 0.0
+            valid_gini = []
             for d in processed_distortions:
                 g = distortion_index_gini.get(d, {}).get(idx)
-                if g is None:
+                if g is None or not np.isfinite(g):
                     row_vals.append('nan')
                 else:
                     row_vals.append(f"{g:.6f}")
-                    sum_gini += g
+                    valid_gini.append(g)
 
-            mean_gini = sum_gini / n_distortions if n_distortions > 0 else 0.0
+            mean_gini = float(np.mean(valid_gini)) if valid_gini else float('nan')
             row = [idx, qtype, f"{mean_gini:.6f}"] + row_vals
             fout.write("\t".join(row) + "\n")
 
