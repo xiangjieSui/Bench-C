@@ -77,13 +77,21 @@ def normalize_probs(p: Union[np.ndarray, List[float]]) -> np.ndarray:
     return arr / total
 
 
+def option_score_temperature(num_options: int) -> float:
+    """Normalization temperature for the valid answer set."""
+    if num_options < 1 or int(num_options) != num_options:
+        raise ValueError("The number of valid options must be a positive integer")
+    return 0.5 if num_options == 2 else 0.3
+
+
 def logits_to_probs(logits: Union[np.ndarray, List[float]]) -> np.ndarray:
-    """Stable option-level softmax; -inf denotes an unavailable option score."""
+    """Normalize valid option scores using the option-count temperature."""
     arr = np.asarray(logits, dtype=float)
     if (arr.ndim != 1 or not arr.size or np.any(np.isnan(arr))
             or np.any(np.isposinf(arr)) or not np.any(np.isfinite(arr))):
         raise ValueError("Logits require at least one finite score and no NaN/+inf")
-    return normalize_probs(np.exp(arr - np.max(arr)))
+    scaled = (arr - np.max(arr)) / option_score_temperature(arr.size)
+    return normalize_probs(np.exp(scaled))
 
 
 def metric_mean(values) -> float:

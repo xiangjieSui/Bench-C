@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.metrics import (
     compute_metric_suite, compute_metrics, entropy, logits_to_probs,
-    normalize_probs, metric_mean,
+    normalize_probs, metric_mean, option_score_temperature,
 )
 from src.robustness import CorruptionRobustnessEvaluator
 from src.summary import (
@@ -19,6 +19,60 @@ from src.summary import (
     compute_per_sample_metrics, parse_question_type, process_single_distortion,
 )
 from src.utils import compute_gini_scores_from_shards, save_gini_summary
+from src.evaluate import _softmax_dict, VLLMBackend
+from src.convert_existing_results import _softmax as convert_score_dict
+from types import SimpleNamespace
+
+
+@pytest.mark.parametrize("count,temperature", [(2, 0.5), (3, 0.3), (4, 0.3), (5, 0.3)])
+def test_option_scores_share_temperature_across_interfaces(count, temperature):
+    labels = list("ABCDE"[:count])
+    scores = np.linspace(-1, 1, count)
+    expected = np.exp((scores - scores.max()) / temperature)
+    expected /= expected.sum()
+    assert option_score_temperature(count) == temperature
+    assert logits_to_probs(scores) == pytest.approx(expected)
+    assert logits_to_probs(scores + 1000) == pytest.approx(expected)
+    mapping = dict(zip(labels, scores))
+    assert list(_softmax_dict(mapping).values()) == pytest.approx(expected)
+    assert list(convert_score_dict({**mapping, "padding": 10000}, labels).values()) == pytest.approx(expected)
+    row = pd.Series({**mapping, "padding": 10000})
+    assert build_probs_array_from_row(row, count, from_logits=True) == pytest.approx(expected)
+    assert evaluator([list(scores) + [10000]], [list(scores) + [-10000]], [count], logits=True).orig[0, :count] == pytest.approx(expected)
+
+
+def test_vllm_scoring_uses_valid_option_count_and_preserves_image_input():
+    calls = []
+    top = [SimpleNamespace(token=" a", logprob=-1), SimpleNamespace(token="B", logprob=-2),
+           SimpleNamespace(token="C", logprob=-0.1)]
+    response = SimpleNamespace(choices=[SimpleNamespace(logprobs=SimpleNamespace(
+        content=[SimpleNamespace(top_logprobs=top)]))])
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        return response
+
+    backend = object.__new__(VLLMBackend)
+    backend.model_path = "test-model"
+    backend.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    messages = [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "test-image"}}]}]
+    backend._build_messages = lambda *args: messages
+    probs = backend.score_options("question", "image.jpg", ["A", "B"], {"A": "yes", "B": "no"})
+    expected = logits_to_probs([-1, -2])
+    assert list(probs) == ["A", "B"]
+    assert list(probs.values()) == pytest.approx(expected)
+    assert calls[0]["messages"] is messages
+    assert calls[0]["temperature"] == 0
+    assert calls[0]["max_tokens"] == 1
+
+
+@pytest.mark.parametrize("count", [2, 3, 4, 5])
+def test_probability_inputs_are_not_temperature_scaled(count):
+    probs = np.arange(1, count + 1, dtype=float)
+    probs /= probs.sum()
+    row = pd.Series(dict(zip("ABCDE", probs)))
+    assert build_probs_array_from_row(row, count) == pytest.approx(probs)
+    assert evaluator([probs], [probs], [count]).orig[0] == pytest.approx(probs)
 
 
 @pytest.mark.parametrize("count", [2, 3, 4, 5])

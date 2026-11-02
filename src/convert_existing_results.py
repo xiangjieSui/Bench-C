@@ -10,11 +10,15 @@ probabilities into the canonical ``Index, QuestionType, GT, Pred, A-E`` schema.
 import argparse
 import csv
 import json
-import math
 import os
 import re
 from pathlib import Path
 from typing import Dict, List
+
+try:
+    from .metrics import logits_to_probs
+except ImportError:  # pragma: no cover - supports direct script execution
+    from metrics import logits_to_probs
 
 
 OPTION_LABELS = ["A", "B", "C", "D", "E"]
@@ -131,12 +135,10 @@ def _parse_distribution_value(value: str) -> Dict[str, float]:
 def _softmax(values: Dict[str, float], labels: List[str]) -> Dict[str, float]:
     if not values:
         return {}
-    max_val = max(values.get(label, float("-inf")) for label in labels)
-    exps = {label: math.exp(values.get(label, float("-inf")) - max_val) for label in labels}
-    total = sum(exps.values())
-    if total <= 0:
+    if not labels:
         return {}
-    return {label: exps[label] / total for label in labels}
+    probs = logits_to_probs([values.get(label, float("-inf")) for label in labels])
+    return {label: float(prob) for label, prob in zip(labels, probs)}
 
 
 def _normalize(values: Dict[str, float], labels: List[str]) -> Dict[str, float]:

@@ -339,6 +339,18 @@ scores and applies softmax over the valid options. Sampling is used only when
 direct option scores are unavailable. The output records
 `distribution_source=logits` or `distribution_source=sampling`.
 
+Option-score normalization uses temperature 0.5 for two valid options and 0.3
+for three to five valid options. The same rule applies to clean and corrupted
+inputs and to raw logits imported for analysis. Existing probability vectors
+and sampling frequencies are not temperature-scaled. This normalization
+temperature is separate from the decoding temperature (`--temperature`) and
+the black-box sampling temperature (`--sampling_temperature`).
+
+Image dimensions and preprocessing follow each model's processor configuration;
+no shared input resolution is imposed. Use the same checkpoint, processor, and
+input settings for clean and corrupted evaluations. For vLLM, the processor is
+configured by the model server.
+
 <a id="local-vllm-server"></a>
 
 ### 🚀 Local vLLM Server

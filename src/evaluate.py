@@ -50,8 +50,10 @@ from tqdm import tqdm
 
 try:
     from .utils import LETTER_TO_IDX
+    from .metrics import logits_to_probs
 except ImportError:  # pragma: no cover - supports direct script execution
     from utils import LETTER_TO_IDX
+    from metrics import logits_to_probs
 
 
 # ---------------------------------------------------------------------------
@@ -104,16 +106,11 @@ class ModelBackend(ABC):
 
 
 def _softmax_dict(scores: Dict[str, float]) -> Dict[str, float]:
+    """Convert valid answer-letter scores to option probabilities."""
     if not scores:
         return {}
     keys = list(scores)
-    vals = np.array([scores[k] for k in keys], dtype=float)
-    vals = vals - np.max(vals)
-    probs = np.exp(vals)
-    total = probs.sum()
-    if not np.isfinite(total) or total <= 0:
-        return {k: 1.0 / len(keys) for k in keys}
-    probs = probs / total
+    probs = logits_to_probs([scores[k] for k in keys])
     return {k: float(v) for k, v in zip(keys, probs)}
 
 
